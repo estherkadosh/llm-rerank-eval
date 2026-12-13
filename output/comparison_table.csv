@@ -1,0 +1,4 @@
+﻿CANDIDATES,Recall@5 BM25,Recall@5 Rerank,MRR@5 BM25,MRR@5 Rerank,MRR@5 improvement,provider,model,query_count,fallback_count,status
+5,0.783,0.783,0.767,1.0,0.233,openai,gpt-6-luna,10,0,historical_2026-10-11_not_revalidated
+10,0.783,0.9,0.767,1.0,0.233,openai,gpt-6-luna,10,0,historical_2026-10-11_not_revalidated
+15,0.783,1.0,0.767,1.0,0.233,openai,gpt-6-luna,10,0,historical_2026-10-11_not_revalidated
