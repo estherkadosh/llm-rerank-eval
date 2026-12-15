@@ -12,84 +12,83 @@ Streamlit demos and the evaluation.
 
 Keyword search on Hebrew text fails on word order and on phrases that are split
 across words. A cheap retriever can put the right complaint somewhere in the top
-ten, but the customer sees only the top five. The question this project answers
-is narrow and measurable: how much does an LLM re-ranking stage improve
-Recall@5 and MRR@5 over BM25 alone, and does the number of candidates matter?
+ten, but the customer sees only the top five. The question is narrow and
+measurable: how much does an LLM re-ranking stage improve Recall@5 and MRR@5
+over BM25 alone, and does the number of candidates matter?
 
 ## Pipeline
 
-1. **Tokenise** — lowercase, keep Hebrew (`\u0590-\u05FF`), Latin and digits,
-   drop everything else. Optional word bigrams (`מילת_מילה`) for phrase matching.
-2. **Stage 1 — BM25** (`rank_bm25`, k1=1.5, b=0.75) ranks all 21 complaints and
-   returns the top N candidates.
-3. **Stage 2 — LLM re-rank** sends the query and the N candidates to the model,
-   which returns a JSON list of complaint IDs in relevance order. The reply is
-   validated: only integer IDs that are real candidates are accepted. On an
-   error or a rate limit the order falls back to BM25, and the fallback is
-   counted, so a degraded run cannot be mistaken for a good one.
-4. **Measure** Recall@5 and MRR@5 for the BM25 order and for the re-ranked order,
-   at N = 5, 10 and 15 candidates.
+```mermaid
+flowchart LR
+  Q[Query] --> T[Tokenise] --> B[BM25 ranks 21 complaints]
+  B -->|top N = 5, 10, 15| R[LLM re-rank]
+  R --> V{Valid JSON list of candidate IDs?}
+  V -->|yes| M[Recall@5, MRR@5]
+  V -->|no| F[Keep BM25 order, count a fallback] --> M
+```
 
-## Results
-
-From `output/comparison_table.csv`, a single run on 2026-10-11 with 10 labelled
-queries:
-
-| Candidates | Recall@5 BM25 | Recall@5 re-rank | MRR@5 BM25 | MRR@5 re-rank |
-|---:|---:|---:|---:|---:|
-| 5 | 0.783 | 0.783 | 0.767 | 1.000 |
-| 10 | 0.783 | 0.900 | 0.767 | 1.000 |
-| 15 | 0.783 | 1.000 | 0.767 | 1.000 |
-
-Two things the table shows:
-
-- Re-ranking does not change Recall@5 at 5 candidates, because the same five
-  items come back in a different order. Only the order, and therefore MRR,
-  can move. Recall improves only once stage 1 brings back more candidates than
-  the five that will be shown.
-- With 15 candidates the re-ranked list puts every relevant complaint in the top
-  five (Recall@5 = 1.0) and moves the first relevant one to rank 1 for every
-  query (MRR@5 = 1.0), against 0.767 for BM25 alone.
-
-The `status` column in the CSV marks these numbers as a historical run that was
-not re-validated against the current data files.
-
-## Files
-
-| File | Role |
-|---|---|
-| `shared_pipeline.py` | Data loading, tokenisation, BM25, metrics, LLM client and reply parsing. |
-| `rerank_analysis.py` | The full experiment: 3 candidate settings x 10 queries, writes `output/comparison_table.csv`. |
-| `eval_app.py` | Streamlit view of the gold set: per-query Recall@5 and MRR@5, and which relevant complaint was missed. |
-| `rerank_app.py` | Streamlit view of one evaluation run: BM25 order next to the re-ranked order, with metric deltas. |
-| `data/complaints.json` | 21 complaints with IDs. |
-| `data/eval_queries.json` | The gold set: query plus the IDs that a person marked as relevant. |
-| `output/comparison_table.csv` | Saved results of the run above. |
-| `safe_errors.py` | Turns SDK exceptions into short messages without leaking response bodies. |
+1. **Tokenise**: lowercase, keep Hebrew, Latin and digits. Optional bigrams.
+2. **Stage 1, BM25** (`rank_bm25`, k1=1.5, b=0.75) ranks all 21 complaints.
+3. **Stage 2, LLM re-rank** gets the query and N candidates, returns a JSON list
+   of IDs. Only integer IDs that are real candidates are accepted. A failed or
+   short reply is filled from the BM25 order and counted, so a degraded run
+   cannot be mistaken for a good one.
+4. **Measure** both orders at N = 5, 10 and 15.
 
 ## Run
 
 ```bash
 pip install -r requirements.txt
-export OPENAI_API_KEY=...        # only the re-ranking stage needs it
-
-python rerank_analysis.py        # ~30 model calls, writes output/comparison_table.csv
-streamlit run eval_app.py        # metrics, no API key needed
-streamlit run rerank_app.py      # before/after comparison, needs the key
+python rerank_analysis.py --bm25-only   # baseline, no API key
+export OPENAI_API_KEY=...
+python rerank_analysis.py               # every number below, about 90 model calls
+streamlit run eval_app.py               # metrics per query, no API key
+streamlit run rerank_app.py             # before and after, needs the key
 ```
 
-`rerank_analysis.py` sleeps between calls to stay under 60 requests per minute
-and retries once on HTTP 429. If any query falls back to the BM25 order, the run
-prints a warning and does not pick a "best configuration".
+The analysis writes `output/comparison_table.csv` and `output/rankings.json`
+(every ranking of every run). Tests: `pip install -r requirements-dev.txt`, then
+`pytest`. One test recomputes the table from the saved rankings.
+
+## Results
+
+2026-12-15, `gpt-6-luna`, temperature 0, 10 queries, 21 documents, 3 runs per
+setting, 90 model calls, 0 fallbacks. All three runs gave the same scores.
+
+| Candidates N | Recall@5 BM25 | Best possible Recall@5 at N | Recall@5 re-rank | MRR@5 BM25 | MRR@5 re-rank |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 0.783 | 0.783 | 0.783 | 0.767 | 1.000 |
+| 10 | 0.783 | 0.900 | 0.900 | 0.767 | 1.000 |
+| 15 | 0.783 | 1.000 | 1.000 | 0.767 | 1.000 |
+
+BM25 with bigrams, no model: Recall@5 0.783, MRR@5 0.833.
+
+- The re-ranker reached the ceiling at every N. What limits Recall@5 here is how
+  many relevant complaints stage 1 hands over, not the order the model picks.
+- At N = 5 recall cannot move: the same five items come back in another order.
+- An earlier run on 2026-10-11 gave the same table.
 
 ## Limitations
 
-- 21 documents and 10 queries. That is enough to see the shape of the effect and
-  far too little to claim a general result; no significance test is possible here.
-- Relevance labels come from a single annotator, me, in one pass. A second
-  annotator would be needed to measure label noise.
-- One model, one provider, one run. Temperature is 0 but the numbers were not
-  reproduced across runs or models.
-- The re-ranker can only reorder what stage 1 retrieved. A relevant complaint
-  outside the candidate set is unreachable, which is why Recall@5 stays flat at
-  5 candidates.
+- **N = 15 is 71% of the corpus.** With 21 documents the model reads most of the
+  collection, so a Recall@5 of 1.000 says little about a real one.
+- **Two of the five relevant complaints that BM25 left out of the top five had a
+  BM25 score of zero.** They entered the candidates by list order, not by match.
+- 21 documents and 10 queries show the shape of the effect. They are far too few
+  for a general result, and no significance test is possible.
+- One annotator, me, in one pass. Label noise was not measured.
+- One model and one provider.
+
+## Files
+
+| File | Role |
+|---|---|
+| `shared_pipeline.py` | Data loading, tokenisation, BM25, metrics, prompt, reply parsing. |
+| `rerank_analysis.py` | The full experiment. Writes `output/`. |
+| `eval_app.py` | Streamlit view of the gold set and of what BM25 missed. |
+| `rerank_app.py` | Streamlit view of BM25 order next to the re-ranked order. |
+| `data/complaints.json` | 21 complaints with IDs. |
+| `data/eval_queries.json` | 10 queries with the IDs a person marked as relevant. |
+| `safe_errors.py` | Turns SDK exceptions into short messages without response bodies. |
+
+MIT licence.

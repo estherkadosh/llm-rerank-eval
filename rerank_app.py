@@ -1,24 +1,21 @@
 # Two stages: cheap BM25 retrieval brings candidates, the LLM re-ranks them
 # Run from the project root:  streamlit run rerank_app.py
-from safe_errors import safe_error
-import sys
-from pathlib import Path
-
-import pandas as pd
 import streamlit as st
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
-
-from shared_pipeline import (  # noqa: E402
-    MODEL, PROVIDER, generate_ranking,
+from safe_errors import safe_error
+from shared_pipeline import (
+    MODEL,
+    PROVIDER,
     bm25_ranking,
-    model_client,
+    build_prompt,
+    complete_ranking,
+    generate_ranking,
     load_complaints,
     load_eval_queries,
+    model_client,
     mrr,
-    recall_at_k,
     parse_candidate_ids,
+    recall_at_k,
 )
 
 CANDIDATES = 10  # stage 1 brings this many
@@ -26,35 +23,18 @@ TOP_K = 5        # stage 2 returns this many, re-ordered
 
 
 # ------------------------------------------------------------------
-# Ingredient — the LLM as a re-ranker
+# One call per query. Errors fall back to the BM25 order and are counted
 # ------------------------------------------------------------------
 def llm_rerank(client, query: str, candidate_ids: list[int], doc_by_id: dict, stats) -> list[int]:
-    """Ask the model to pick and order the best TOP_K out of the candidates.
-    If anything goes wrong, fall back to the BM25 order — never crash a demo."""
-
-    listing = "\n".join(f"[{cid}] {doc_by_id[cid]}" for cid in candidate_ids)
-    prompt = (
-        "לפניך שאילתת חיפוש ורשימת פניות מועמדות.\n"
-        f"שאילתה: {query}\n\nמועמדות:\n{listing}\n\n"
-        f"בחר את {TOP_K} הפניות הרלוונטיות ביותר לשאילתה וסדר אותן מהרלוונטית ביותר.\n"
-        f"החזר אך ורק מערך JSON של מספרי הפניות, למשל: [4, 13, 1, 7, 2]"
-    )
     try:
-        numbers = parse_candidate_ids(generate_ranking(client, prompt), candidate_ids)
+        numbers = parse_candidate_ids(
+            generate_ranking(client, build_prompt(query, candidate_ids, doc_by_id, TOP_K)), candidate_ids)
     except Exception as exc:
         st.warning(safe_error(exc))
         numbers = []
-
-    # keep only real candidates, drop repeats, top up from BM25 order if needed
-    reranked = [n for i, n in enumerate(numbers) if n in candidate_ids and n not in numbers[:i]]
-    if len(reranked) < min(TOP_K, len(candidate_ids)):
-        stats["fallback_queries"] += 1
-    for cid in candidate_ids:
-        if len(reranked) >= TOP_K:
-            break
-        if cid not in reranked:
-            reranked.append(cid)
-    return reranked[:TOP_K]
+    ranked, used_fallback = complete_ranking(numbers, candidate_ids, TOP_K)
+    stats["fallback_queries"] += used_fallback
+    return ranked
 
 
 # ------------------------------------------------------------------
