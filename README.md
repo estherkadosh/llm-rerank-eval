@@ -1,5 +1,7 @@
 # Two-stage retrieval: BM25 + LLM re-ranking (Hebrew)
 
+[![ci](https://github.com/estherkadosh/llm-rerank-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/estherkadosh/llm-rerank-eval/actions/workflows/ci.yml)
+
 Search over Hebrew customer-support complaints in two stages: a fast lexical
 retriever picks candidates, an LLM re-ranks them, and both stages are measured
 against a hand-labelled gold set.
@@ -51,6 +53,8 @@ The analysis writes `output/comparison_table.csv` and `output/rankings.json`
 `pytest`. One test recomputes the table from the saved rankings.
 
 ## Results
+
+![Recall@5 grows with the candidate pool](docs/results.svg)
 
 2026-12-15, `gpt-6-luna`, temperature 0, 10 queries, 21 documents, 3 runs per
 setting, 90 model calls, 0 fallbacks. All three runs gave the same scores.
