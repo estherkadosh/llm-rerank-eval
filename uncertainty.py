@@ -33,7 +33,8 @@ def runs_agree(saved):
     """The three runs: same scores per query? same rankings?"""
     by_n = {}
     for block in saved["rerank"]:
-        scores = [(recall_at_k(r, q["relevant_ids"], TOP_K), mrr(r[:TOP_K], q["relevant_ids"])) for r, q in zip(block["rankings"], saved["queries"], strict=True)]
+        pairs = zip(block["rankings"], saved["queries"], strict=True)
+        scores = [(recall_at_k(r, q["relevant_ids"], TOP_K), mrr(r[:TOP_K], q["relevant_ids"])) for r, q in pairs]
         by_n.setdefault(block["candidates"], []).append((scores, block["rankings"]))
     return {"scores": all(all(s == runs[0][0] for s, _ in runs) for runs in by_n.values()),
             "rankings": all(all(r == runs[0][1] for _, r in runs) for runs in by_n.values())}
