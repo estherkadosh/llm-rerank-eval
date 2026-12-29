@@ -81,7 +81,7 @@ def mrr(ranked_ids: list[int], relevant_ids: list[int]) -> float:
 
 # One provider and configuration for both entry points. Secrets come from environment.
 PROVIDER = "openai"
-MODEL = os.getenv("RERANK_MODEL", "gpt-6-luna")
+MODEL = os.getenv("RERANK_MODEL") or "gpt-6-luna"  # empty counts as unset
 
 
 def model_client():
@@ -110,3 +110,24 @@ def parse_candidate_ids(text, candidate_ids):
     ):
         raise ValueError("Invalid candidate IDs")
     return list(dict.fromkeys(values))
+
+
+# ---------- re-ranking (one implementation for the analysis and the demo) ----------
+
+def build_prompt(query, candidate_ids, doc_by_id, top_k):
+    listing = "\n".join(f"[{cid}] {doc_by_id[cid]}" for cid in candidate_ids)
+    return (
+        "לפניך שאילתת חיפוש ורשימת פניות מועמדות.\n"
+        f"שאילתה: {query}\n\nמועמדות:\n{listing}\n\n"
+        f"בחר את {top_k} הפניות הרלוונטיות ביותר וסדר אותן לפי רלוונטיות.\n"
+        "החזר רק מערך JSON של מספרי הפניות, למשל: [4, 13, 1, 7, 2]"
+    )
+
+
+def complete_ranking(model_ids, candidate_ids, top_k):
+    """Top up a short reply from the BM25 order. Returns (ids, used_fallback)."""
+    ranked = [cid for cid in dict.fromkeys(model_ids) if cid in candidate_ids][:top_k]
+    wanted = min(top_k, len(candidate_ids))
+    used_fallback = len(ranked) < wanted
+    ranked += [cid for cid in candidate_ids if cid not in ranked][:wanted - len(ranked)]
+    return ranked, used_fallback

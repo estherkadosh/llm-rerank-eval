@@ -1,15 +1,9 @@
-        # Measuring search quality: gold set, Recall@k, MRR
+# Measuring search quality: gold set, Recall@k, MRR
 # Run from the project root:  streamlit run eval_app.py
-import sys
-from pathlib import Path
-
 import pandas as pd
 import streamlit as st
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
-
-from shared_pipeline import (  # noqa: E402
+from shared_pipeline import (
     bm25_ranking,
     load_complaints,
     load_eval_queries,
@@ -19,10 +13,10 @@ from shared_pipeline import (  # noqa: E402
 
 st.set_page_config(page_title="Retrieval evaluation", layout="wide")
 st.title("📏 הערכת איכות החיפוש: Recall@k ו-MRR")
-st.caption("8 שאילתות שתייג אדם (gold set) · שתי שיטות שליפה · שני מדדים.")
 
 docs = load_complaints("complaints.json")
 gold = load_eval_queries()
+st.caption(f"{len(gold)} שאילתות שתייג אדם (gold set) · שתי שיטות שליפה · שני מדדים.")
 doc_by_id = {d["id"]: d["text"] for d in docs}
 
 k = 5  # Same evaluation depth as the re-rank app and the analysis.
@@ -50,7 +44,7 @@ for name, rank_fn in METHODS.items():
 # ---- headline metrics ----
 st.subheader("השורה התחתונה")
 cols = st.columns(len(METHODS))
-for col, (name, per_query) in zip(cols, results.items()):
+for col, (name, per_query) in zip(cols, results.items(), strict=True):
     avg_recall = sum(r[f"Recall@{k}"] for r in per_query) / len(per_query)
     avg_mrr = sum(r["MRR@5"] for r in per_query) / len(per_query)
     with col:
@@ -62,7 +56,7 @@ for col, (name, per_query) in zip(cols, results.items()):
 names = list(METHODS.keys())
 same = all(
     (a[f"Recall@{k}"], a["MRR@5"]) == (b[f"Recall@{k}"], b["MRR@5"])
-    for a, b in zip(results[names[0]], results[names[1]])
+    for a, b in zip(results[names[0]], results[names[1]], strict=True)
 )
 if same:
     st.info(

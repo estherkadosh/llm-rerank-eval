@@ -1,4 +1,4 @@
-rank_bm25
-streamlit
-pandas
-openai
+rank-bm25==0.2.2
+streamlit==1.68.0
+pandas==3.1.2
+openai==3.69.1
