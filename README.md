@@ -72,6 +72,23 @@ BM25 with bigrams, no model: Recall@5 0.783, MRR@5 0.833.
 - At N = 5 recall cannot move: the same five items come back in another order.
 - An earlier run on 2026-10-11 gave the same table.
 
+### How sure, and at what cost
+
+`python uncertainty.py` reads the saved run, makes no model calls, and writes `output/uncertainty.json`: a paired bootstrap
+over the 10 queries (10,000 resamples, seed 0) and the tokens of the exact prompts (o200k_base, an estimate).
+
+| Candidates N | Recall@5 gain over BM25, 95% CI | MRR@5 gain, 95% CI | Input tokens per query | USD per 1,000 queries |
+|---:|---:|---:|---:|---:|
+| 5 | 0.000 [0.000, 0.000] | 0.233 [0.050, 0.417] | 284 | 0.036 |
+| 10 | 0.117 [0.000, 0.233] | 0.233 [0.050, 0.417] | 449 | 0.052 |
+| 15 | 0.217 [0.083, 0.350] | 0.233 [0.050, 0.417] | 593 | 0.067 |
+
+- With 10 queries the intervals are wide. At N = 10 the recall interval touches zero; at N = 15 it does not.
+- The order gain (MRR@5) is the same at every N: the model put a relevant complaint first in every query.
+- Cost: price as configured on 2026-12-16, 0.10 / 0.50 USD per million input / output tokens.
+  Even at N = 15 the model costs well under a cent per hundred queries, so on this data the price is the candidates' recall, not money.
+- The three runs gave the same scores per query, but not always the same order below the relevant items.
+
 ## Limitations
 
 - **N = 15 is 71% of the corpus.** With 21 documents the model reads most of the
@@ -87,6 +104,7 @@ BM25 with bigrams, no model: Recall@5 0.783, MRR@5 0.833.
 
 | File | Role |
 |---|---|
+| `uncertainty.py` | Paired bootstrap intervals and token cost from the saved run, no model calls. |
 | `shared_pipeline.py` | Data loading, tokenisation, BM25, metrics, prompt, reply parsing. |
 | `rerank_analysis.py` | The full experiment. Writes `output/`. |
 | `eval_app.py` | Streamlit view of the gold set and of what BM25 missed. |

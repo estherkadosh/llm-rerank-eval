@@ -1,0 +1,131 @@
+{
+ "source": "output/rankings.json",
+ "date_of_run": "2026-12-15",
+ "queries": 10,
+ "reps": 10000,
+ "seed": 0,
+ "runs_agree": {
+  "scores": true,
+  "rankings": false
+ },
+ "price": {
+  "model": "gpt-6-luna",
+  "input": 0.1,
+  "output": 0.5,
+  "unit": "USD per million tokens",
+  "checked": "2026-12-16"
+ },
+ "bm25": {
+  "recall@5": 0.783,
+  "recall_ci95": [
+   0.65,
+   0.917
+  ],
+  "mrr@5": 0.767,
+  "mrr_ci95": [
+   0.583,
+   0.95
+  ]
+ },
+ "rerank": [
+  {
+   "candidates": 5,
+   "recall@5": {
+    "mean": 0.783,
+    "ci95": [
+     0.65,
+     0.917
+    ],
+    "gain": 0.0,
+    "gain_ci95": [
+     0.0,
+     0.0
+    ],
+    "share_of_resamples_with_gain_above_0": 0.0
+   },
+   "mrr@5": {
+    "mean": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "gain": 0.233,
+    "gain_ci95": [
+     0.05,
+     0.417
+    ],
+    "share_of_resamples_with_gain_above_0": 0.994
+   },
+   "input_tokens_per_query": 284,
+   "output_tokens_per_query": 15,
+   "usd_per_1000_queries": 0.0359,
+   "usd_per_1000_queries_per_recall_point": null
+  },
+  {
+   "candidates": 10,
+   "recall@5": {
+    "mean": 0.9,
+    "ci95": [
+     0.75,
+     1.0
+    ],
+    "gain": 0.117,
+    "gain_ci95": [
+     0.0,
+     0.233
+    ],
+    "share_of_resamples_with_gain_above_0": 0.969
+   },
+   "mrr@5": {
+    "mean": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "gain": 0.233,
+    "gain_ci95": [
+     0.05,
+     0.417
+    ],
+    "share_of_resamples_with_gain_above_0": 0.994
+   },
+   "input_tokens_per_query": 449,
+   "output_tokens_per_query": 15,
+   "usd_per_1000_queries": 0.0524,
+   "usd_per_1000_queries_per_recall_point": 0.00448
+  },
+  {
+   "candidates": 15,
+   "recall@5": {
+    "mean": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "gain": 0.217,
+    "gain_ci95": [
+     0.083,
+     0.35
+    ],
+    "share_of_resamples_with_gain_above_0": 0.999
+   },
+   "mrr@5": {
+    "mean": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "gain": 0.233,
+    "gain_ci95": [
+     0.05,
+     0.417
+    ],
+    "share_of_resamples_with_gain_above_0": 0.994
+   },
+   "input_tokens_per_query": 593,
+   "output_tokens_per_query": 15,
+   "usd_per_1000_queries": 0.0668,
+   "usd_per_1000_queries_per_recall_point": 0.00308
+  }
+ ]
+}
